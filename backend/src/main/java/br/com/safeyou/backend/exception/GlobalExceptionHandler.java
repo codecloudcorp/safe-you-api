@@ -16,5 +16,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(pd);
     }
     
-    // Adicionar outros handlers específicos (ex: EntityNotFoundException -> 404)
+    // NOVO HANDLER PARA REGRAS DE NEGÓCIO (Erro 400 em vez de 500)
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ProblemDetail> handleIllegalArgumentException(IllegalArgumentException e) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+        pd.setTitle("Dados Inválidos ou Regra de Negócio");
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(pd);
+    }
 }

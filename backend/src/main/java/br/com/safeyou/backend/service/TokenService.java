@@ -16,16 +16,33 @@ public class TokenService {
     @Value("${api.security.token.secret}")
     private String secret;
 
+    private static final String ISSUER = "safeyou-api";
+
     public String generateToken(User user){
         try{
             Algorithm algorithm = Algorithm.HMAC256(secret);
             return JWT.create()
-                    .withIssuer("safeyou-api")
+                    .withIssuer(ISSUER)
                     .withSubject(user.getEmail())
-                    .withExpiresAt(genExpirationDate())
+                    .withExpiresAt(genExpirationDate(2)) // 2 horas
                     .sign(algorithm);
         } catch (JWTCreationException exception) {
             throw new RuntimeException("Erro ao gerar token JWT", exception);
+        }
+    }
+
+    // NOVO: Gera token de 30 dias para dispositivo confiável
+    public String generateTrustedDeviceToken(User user) {
+        try {
+            Algorithm algorithm = Algorithm.HMAC256(secret);
+            return JWT.create()
+                    .withIssuer(ISSUER)
+                    .withSubject(user.getEmail())
+                    .withClaim("type", "TRUSTED_DEVICE")
+                    .withExpiresAt(genExpirationDate(24 * 30)) // 30 dias
+                    .sign(algorithm);
+        } catch (JWTCreationException exception) {
+            throw new RuntimeException("Erro ao gerar token de dispositivo", exception);
         }
     }
 
@@ -33,7 +50,7 @@ public class TokenService {
         try {
             Algorithm algorithm = Algorithm.HMAC256(secret);
             return JWT.require(algorithm)
-                    .withIssuer("safeyou-api")
+                    .withIssuer(ISSUER)
                     .build()
                     .verify(token)
                     .getSubject();
@@ -42,7 +59,23 @@ public class TokenService {
         }
     }
 
-    private Instant genExpirationDate(){
-        return LocalDateTime.now().plusHours(2).toInstant(ZoneOffset.of("-03:00"));
+    // NOVO: Valida especificamente o token de dispositivo
+    public boolean validateTrustedDeviceToken(String token, String userEmail) {
+        try {
+            Algorithm algorithm = Algorithm.HMAC256(secret);
+            String subject = JWT.require(algorithm)
+                    .withIssuer(ISSUER)
+                    .withClaim("type", "TRUSTED_DEVICE")
+                    .build()
+                    .verify(token)
+                    .getSubject();
+            return subject.equals(userEmail);
+        } catch (JWTVerificationException exception) {
+            return false;
+        }
+    }
+
+    private Instant genExpirationDate(long hours){
+        return LocalDateTime.now().plusHours(hours).toInstant(ZoneOffset.of("-03:00"));
     }
 }

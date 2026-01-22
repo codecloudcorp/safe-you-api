@@ -13,7 +13,6 @@ import dev.samstevens.totp.qr.QrGenerator;
 import dev.samstevens.totp.secret.SecretGenerator;
 import dev.samstevens.totp.util.Utils;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -58,7 +57,7 @@ public class AuthService {
         userRepository.save(user);
 
         String token = tokenService.generateToken(user);
-        return new TokenDTO(token, user.getRoles().stream().map(Enum::name).toList(), false);
+        return new TokenDTO(token, user.getRoles().stream().map(Enum::name).toList(), false, null);
     }
 
     public TokenDTO login(LoginDTO data) {
@@ -69,19 +68,40 @@ public class AuthService {
             throw new BadCredentialsException("Credenciais inválidas");
         }
 
-        // Validação de 2FA
+        String newTrustedToken = null;
+
+        // --- LÓGICA 2FA ATUALIZADA ---
         if (user.isTwoFactorEnabled()) {
-            if (data.code2FA() == null || data.code2FA().isEmpty()) {
-                // Retorna que o 2FA é exigido (is2faRequired = true)
-                return new TokenDTO(null, null, true);
+            boolean isDeviceTrusted = false;
+
+            // 1. Verifica se existe token de dispositivo confiável e se é válido
+            if (data.trustedDeviceToken() != null && !data.trustedDeviceToken().isEmpty()) {
+                if (tokenService.validateTrustedDeviceToken(data.trustedDeviceToken(), user.getEmail())) {
+                    isDeviceTrusted = true;
+                }
             }
-            if (!codeVerifier.isValidCode(user.getTwoFactorSecret(), data.code2FA())) {
-                throw new BadCredentialsException("Código 2FA inválido");
+
+            // 2. Se o dispositivo NÃO é confiável, pede o código
+            if (!isDeviceTrusted) {
+                // Se não enviou código, avisa o Controller para retornar 403 pedindo 2FA
+                if (data.code2FA() == null || data.code2FA().isEmpty()) {
+                    return new TokenDTO(null, null, true, null);
+                }
+                
+                // Valida o código
+                if (!codeVerifier.isValidCode(user.getTwoFactorSecret(), data.code2FA())) {
+                    throw new BadCredentialsException("Código 2FA inválido");
+                }
+
+                // 3. Se o código está certo E o usuário marcou "Confiar por 30 dias"
+                if (data.trustDevice()) {
+                    newTrustedToken = tokenService.generateTrustedDeviceToken(user);
+                }
             }
         }
 
         String token = tokenService.generateToken(user);
-        return new TokenDTO(token, user.getRoles().stream().map(Enum::name).toList(), false);
+        return new TokenDTO(token, user.getRoles().stream().map(Enum::name).toList(), false, newTrustedToken);
     }
 
     // --- MÉTODOS PARA ATIVAÇÃO DO 2FA ---
@@ -109,6 +129,13 @@ public class AuthService {
         } else {
             throw new BadCredentialsException("Código de ativação inválido");
         }
+    }
+    
+    @Transactional
+    public void disable2FA(User user) {
+        user.setTwoFactorEnabled(false);
+        user.setTwoFactorSecret(null);
+        userRepository.save(user);
     }
 
     private void aplicarRoles(User user, RegisterDTO.TipoContaIntencao tipo) {
