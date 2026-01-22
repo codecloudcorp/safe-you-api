@@ -8,10 +8,13 @@ import br.com.safeyou.backend.model.EmbaixadorProfile;
 import br.com.safeyou.backend.model.User;
 import br.com.safeyou.backend.repository.UserRepository;
 import dev.samstevens.totp.code.CodeVerifier;
+import dev.samstevens.totp.qr.QrData;
+import dev.samstevens.totp.qr.QrGenerator;
+import dev.samstevens.totp.secret.SecretGenerator;
+import dev.samstevens.totp.util.Utils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,12 +28,12 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
-    private final AuthenticationManager authenticationManager;
     private final CodeVerifier codeVerifier;
+    private final SecretGenerator secretGenerator;
+    private final QrGenerator qrGenerator;
 
     @Transactional
     public TokenDTO register(RegisterDTO data) {
-        // 1. Validações Básicas
         if (!data.password().equals(data.confirmPassword())) {
             throw new IllegalArgumentException("As senhas não coincidem.");
         }
@@ -38,13 +41,10 @@ public class AuthService {
             throw new IllegalArgumentException("Os termos de uso são obrigatórios.");
         }
 
-        // 2. Verifica existência (lógica de unificação mantida)
-        // Tenta achar por qualquer um dos dados para evitar duplicidade
         User user = userRepository.findByLoginIdentifier(data.email())
                 .or(() -> userRepository.findByLoginIdentifier(data.cpf()))
                 .orElse(null);
 
-        // 3. Criação ou Atualização
         if (user == null) {
             user = new User();
             user.setNome(data.nome());
@@ -54,24 +54,25 @@ public class AuthService {
             user.setPassword(passwordEncoder.encode(data.password()));
         }
 
-        // 4. Atribuição de Roles baseada na escolha (USUARIO, EMBAIXADORA, AMBAS)
         aplicarRoles(user, data.tipoConta());
-
         userRepository.save(user);
 
-        // Gera token para login automático
         String token = tokenService.generateToken(user);
         return new TokenDTO(token, user.getRoles().stream().map(Enum::name).toList(), false);
     }
 
     public TokenDTO login(LoginDTO data) {
-        // 1. Busca flexível (CPF, Email ou Telefone)
         User user = userRepository.findByLoginIdentifier(data.login())
-                .orElseThrow(() -> new BadCredentialsException("Usuário não encontrado / Credenciais inválidas"));
+                .orElseThrow(() -> new BadCredentialsException("Credenciais inválidas"));
 
-        // 2. Verificação 2FA (se ativado)
+        if (!passwordEncoder.matches(data.password(), user.getPassword())) {
+            throw new BadCredentialsException("Credenciais inválidas");
+        }
+
+        // Validação de 2FA
         if (user.isTwoFactorEnabled()) {
             if (data.code2FA() == null || data.code2FA().isEmpty()) {
+                // Retorna que o 2FA é exigido (is2faRequired = true)
                 return new TokenDTO(null, null, true);
             }
             if (!codeVerifier.isValidCode(user.getTwoFactorSecret(), data.code2FA())) {
@@ -79,26 +80,41 @@ public class AuthService {
             }
         }
 
-        // 3. Validação de Senha (Manual aqui pois o AuthenticationManager padrão busca só por username)
-        if (!passwordEncoder.matches(data.password(), user.getPassword())) {
-            throw new BadCredentialsException("Senha incorreta");
-        }
-
-        // Se chegou aqui, sucesso
         String token = tokenService.generateToken(user);
         return new TokenDTO(token, user.getRoles().stream().map(Enum::name).toList(), false);
     }
 
+    // --- MÉTODOS PARA ATIVAÇÃO DO 2FA ---
+
+    public String generate2FASecret(User user) {
+        String secret = secretGenerator.generate();
+        user.setTwoFactorSecret(secret);
+        userRepository.save(user);
+        return secret;
+    }
+
+    public String getQrCode(User user) throws Exception {
+        QrData data = new QrData.Builder()
+                .label(user.getEmail())
+                .secret(user.getTwoFactorSecret())
+                .issuer("SafeYou")
+                .build();
+        return Utils.getDataUriForImage(qrGenerator.generate(data), qrGenerator.getImageMimeType());
+    }
+
+    public void verifyAndActivate2FA(User user, String code) {
+        if (codeVerifier.isValidCode(user.getTwoFactorSecret(), code)) {
+            user.setTwoFactorEnabled(true);
+            userRepository.save(user);
+        } else {
+            throw new BadCredentialsException("Código de ativação inválido");
+        }
+    }
+
     private void aplicarRoles(User user, RegisterDTO.TipoContaIntencao tipo) {
-        // Todo mundo é USER na base para poder logar e ver perfil básico
         user.getRoles().add(UserRole.USER);
-
-        boolean viraEmbaixadora = (tipo == RegisterDTO.TipoContaIntencao.EMBAIXADORA || tipo == RegisterDTO.TipoContaIntencao.AMBAS);
-
-        if (viraEmbaixadora) {
+        if (tipo == RegisterDTO.TipoContaIntencao.EMBAIXADORA || tipo == RegisterDTO.TipoContaIntencao.AMBAS) {
             user.getRoles().add(UserRole.EMBAIXADOR);
-            
-            // Cria perfil se não existir
             if (user.getEmbaixadorProfile() == null) {
                 EmbaixadorProfile profile = new EmbaixadorProfile();
                 profile.setUser(user);
@@ -111,7 +127,6 @@ public class AuthService {
     private String gerarCodigoAfiliado(String nome) {
         String prefix = nome.split(" ")[0].toUpperCase();
         if(prefix.length() < 3) prefix = "USER";
-        String suffix = UUID.randomUUID().toString().substring(0, 4).toUpperCase();
-        return prefix + suffix;
+        return prefix + UUID.randomUUID().toString().substring(0, 4).toUpperCase();
     }
 }
