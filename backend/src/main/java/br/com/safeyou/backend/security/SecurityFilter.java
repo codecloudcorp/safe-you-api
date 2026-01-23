@@ -7,6 +7,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -23,14 +24,15 @@ public class SecurityFilter extends OncePerRequestFilter {
     private final UserRepository userRepository;
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
+    protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response, @NonNull FilterChain filterChain) throws ServletException, IOException {
         var token = recoverToken(request);
 
         if (token != null) {
             var login = tokenService.validateToken(token);
 
             if (login != null && !login.isEmpty()) {
-                UserDetails user = userRepository.findByEmail(login);
+                // CORREÇÃO: O repositório retorna Optional<User>, usamos .orElse(null) para pegar o objeto ou null
+                UserDetails user = userRepository.findByEmail(login).orElse(null);
 
                 if (user != null) {
                     // Cria a autenticação com as ROLES do usuário (USER, EMBAIXADOR, ADMIN)

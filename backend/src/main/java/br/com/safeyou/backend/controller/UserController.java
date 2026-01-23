@@ -10,6 +10,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping("/users")
 @RequiredArgsConstructor
@@ -17,7 +19,6 @@ public class UserController {
 
     private final UserService userService;
 
-    // Retorna dados do usuário logado
     @GetMapping("/me")
     public ResponseEntity<User> getMe(@AuthenticationPrincipal User user) {
         return ResponseEntity.ok(user);
@@ -39,5 +40,18 @@ public class UserController {
     public ResponseEntity<Void> activateAmbassador(@AuthenticationPrincipal User user, @RequestBody ActivateAmbassadorDTO data) {
         userService.activateAmbassador(user, data);
         return ResponseEntity.ok().build();
+    }
+
+    // --- NOVO: Endpoint para o App enviar localização ---
+    @PatchMapping("/me/location")
+    public ResponseEntity<?> updateLocation(@AuthenticationPrincipal User user, @RequestBody Map<String, Double> coords) {
+        Double lat = coords.get("lat");
+        Double lng = coords.get("lng");
+        
+        if (lat != null && lng != null) {
+            userService.updateLocation(user, lat, lng);
+            return ResponseEntity.ok().build();
+        }
+        return ResponseEntity.badRequest().build();
     }
 }

@@ -13,27 +13,27 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 @RestController
-@RequestMapping("/api/seguranca")
+@RequestMapping("/api/seguranca") // Mantido como estava antes
 @RequiredArgsConstructor
 public class SecurityCheckController {
 
     private final DataJudService dataJudService;
     private final ObjectMapper objectMapper;
 
-    @GetMapping("/antecedentes")
-    public ResponseEntity<RelatorioJudicialDTO> consultar(
-            @RequestParam String termo, 
-            @RequestParam(defaultValue = "false") boolean isCpf) {
-        
+    // CONSULTA (Mantido GET para compatibilidade ou mudado para POST se preferir payload)
+    // Vou deixar POST pois é mais seguro para enviar dados sensíveis no corpo
+    @PostMapping("/consultar") 
+    public ResponseEntity<RelatorioJudicialDTO> consultarAntecedentes(@RequestBody Map<String, String> payload) {
+        String termo = payload.get("termo");
+        boolean isCpf = Boolean.parseBoolean(payload.getOrDefault("isCpf", "false"));
         return ResponseEntity.ok(dataJudService.consultarAntecedentes(termo, isCpf));
     }
 
-    // Endpoint NOVO para o Histórico
+    // HISTÓRICO (Endpoint para a Dashboard)
     @GetMapping("/historico")
-    public ResponseEntity<List<Map<String, Object>>> meuHistorico() {
+    public ResponseEntity<List<Map<String, Object>>> getHistory() {
         var historico = dataJudService.buscarHistoricoUsuarioLogado();
         
-        // Mapeia para um formato amigável para o frontend
         List<Map<String, Object>> response = historico.stream().map(h -> {
             List<String> detalhesLista = List.of();
             try {

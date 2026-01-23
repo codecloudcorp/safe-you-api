@@ -13,6 +13,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+
 @Service
 @RequiredArgsConstructor
 public class UserService {
@@ -71,11 +73,19 @@ public class UserService {
         try {
             userRepository.save(user);
         } catch (DataIntegrityViolationException e) {
-            // AQUI ESTÁ A CORREÇÃO DO ERRO 500:
             throw new IllegalArgumentException("O código de indicação '" + codigo + "' já está em uso. Por favor, escolha outro.");
         }
     }
     
+    // --- NOVO: Atualizar localização em tempo real ---
+    public void updateLocation(User user, Double lat, Double lng) {
+        user.setLastLatitude(lat);
+        user.setLastLongitude(lng);
+        user.setLastLocationTime(LocalDateTime.now());
+        userRepository.save(user);
+    }
+    // ------------------------------------------------
+
     private String generateCode(String nome) {
         String prefix = nome.length() >= 3 ? nome.substring(0, 3).toUpperCase() : "USER";
         return prefix + (int)(Math.random() * 1000);

@@ -77,7 +77,10 @@ public class DataJudService {
     // Método novo para pegar o histórico do usuário logado
     public List<ConsultaHistorico> buscarHistoricoUsuarioLogado() {
         String emailUsuarioLogado = SecurityContextHolder.getContext().getAuthentication().getName();
-        User user = userRepository.findByEmail(emailUsuarioLogado);
+        
+        // CORREÇÃO: .orElse(null)
+        User user = userRepository.findByEmail(emailUsuarioLogado).orElse(null);
+        
         if (user != null) {
             return historicoRepository.findAllByUserIdOrderByDataConsultaDesc(user.getId());
         }
@@ -88,7 +91,9 @@ public class DataJudService {
         try {
             // Pega o usuário logado do token JWT
             String emailUsuarioLogado = SecurityContextHolder.getContext().getAuthentication().getName();
-            User user = userRepository.findByEmail(emailUsuarioLogado);
+            
+            // CORREÇÃO: .orElse(null)
+            User user = userRepository.findByEmail(emailUsuarioLogado).orElse(null);
 
             if (user != null) {
                 ConsultaHistorico historico = new ConsultaHistorico();

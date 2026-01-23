@@ -29,7 +29,9 @@ public class TwoFactorController {
     public ResponseEntity<?> setup() throws Exception {
         // Recupera o email do usuário autenticado via Token JWT
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
-        User user = userRepository.findByEmail(email);
+        
+        // CORREÇÃO: Usa .orElse(null) para converter Optional<User> em User
+        User user = userRepository.findByEmail(email).orElse(null);
         
         if (user == null) {
             return ResponseEntity.badRequest().body("Usuário não encontrado");
@@ -50,7 +52,9 @@ public class TwoFactorController {
     @PostMapping("/activate")
     public ResponseEntity<?> activate(@RequestBody Map<String, String> body) {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
-        User user = userRepository.findByEmail(email);
+        
+        // CORREÇÃO: Usa .orElse(null) para converter Optional<User> em User
+        User user = userRepository.findByEmail(email).orElse(null);
 
         if (user == null) {
             return ResponseEntity.badRequest().body("Usuário não encontrado");
