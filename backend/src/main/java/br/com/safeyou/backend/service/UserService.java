@@ -22,6 +22,11 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
+    public User getUserById(String id) {
+        return userRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Usuário não encontrado"));
+    }
+
     public User updateProfile(User user, UpdateProfileDTO data) {
         if (data.nome() != null && !data.nome().trim().isEmpty()) {
             user.setNome(data.nome());

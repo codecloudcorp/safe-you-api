@@ -21,7 +21,8 @@ public class UserController {
 
     @GetMapping("/me")
     public ResponseEntity<User> getMe(@AuthenticationPrincipal User user) {
-        return ResponseEntity.ok(user);
+        User fullUser = userService.getUserById(user.getId());
+        return ResponseEntity.ok(fullUser);
     }
 
     @PutMapping("/me")

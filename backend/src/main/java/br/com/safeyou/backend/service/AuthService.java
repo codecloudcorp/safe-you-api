@@ -2,6 +2,7 @@ package br.com.safeyou.backend.service;
 
 import br.com.safeyou.backend.dto.LoginDTO;
 import br.com.safeyou.backend.dto.RegisterDTO;
+import br.com.safeyou.backend.dto.SocialLoginDTO;
 import br.com.safeyou.backend.dto.TokenDTO;
 import br.com.safeyou.backend.enums.UserRole;
 import br.com.safeyou.backend.model.EmbaixadorProfile;
@@ -149,6 +150,38 @@ public class AuthService {
                 user.setEmbaixadorProfile(profile);
             }
         }
+    }
+
+    @Transactional
+    public TokenDTO loginSocial(SocialLoginDTO data) {
+        User user = userRepository.findByEmail(data.email()).orElse(null);
+
+        if (user == null) {
+            user = new User();
+            user.setEmail(data.email());
+            user.setNome(data.nome() != null ? data.nome() : "Usuário");
+            user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
+            user.getRoles().add(UserRole.USER);
+            
+            if (data.foto() != null && !data.foto().isEmpty()) {
+                user.setFotoBase64(data.foto());
+            }
+            
+            userRepository.save(user);
+        } else {
+            if (data.nome() != null && !data.nome().isEmpty()) {
+                user.setNome(data.nome());
+            }
+            
+            if (data.foto() != null && !data.foto().isEmpty()) {
+                user.setFotoBase64(data.foto());
+            }
+            
+            userRepository.save(user);
+        }
+
+        String token = tokenService.generateToken(user);
+        return new TokenDTO(token, user.getRoles().stream().map(Enum::name).toList(), false, null);
     }
 
     private String gerarCodigoAfiliado(String nome) {

@@ -1,6 +1,8 @@
 package br.com.safeyou.backend.model;
 
 import br.com.safeyou.backend.enums.UserRole;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -32,14 +34,19 @@ public class User implements UserDetails {
     private String email;
     private String cpf;
     private String telefone;
+    
+    @JsonIgnore
     private String password;
 
     @Column(name = "foto_base64", columnDefinition = "TEXT")
     private String fotoBase64;
 
+    @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate nascimento;
 
     private boolean isTwoFactorEnabled;
+    
+    @JsonIgnore
     private String twoFactorSecret;
 
     // --- RASTREAMENTO EM TEMPO REAL ---

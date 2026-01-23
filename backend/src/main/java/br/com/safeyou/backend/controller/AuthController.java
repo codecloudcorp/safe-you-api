@@ -2,6 +2,7 @@ package br.com.safeyou.backend.controller;
 
 import br.com.safeyou.backend.dto.LoginDTO;
 import br.com.safeyou.backend.dto.RegisterDTO;
+import br.com.safeyou.backend.dto.SocialLoginDTO;
 import br.com.safeyou.backend.dto.TokenDTO;
 import br.com.safeyou.backend.model.User;
 import br.com.safeyou.backend.service.AuthService;
@@ -79,5 +80,17 @@ public class AuthController {
     public ResponseEntity<?> disable2FA(@AuthenticationPrincipal User user) {
         authService.disable2FA(user);
         return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/login-social")
+    public ResponseEntity<?> loginSocial(@RequestBody @Valid SocialLoginDTO data) {
+        try {
+            TokenDTO tokenDTO = authService.loginSocial(data);
+            return ResponseEntity.ok(tokenDTO);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Erro ao processar login social");
+        }
     }
 }
