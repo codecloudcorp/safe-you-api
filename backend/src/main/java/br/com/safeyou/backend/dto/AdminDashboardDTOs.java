@@ -29,13 +29,13 @@ public class AdminDashboardDTOs {
         String whatsapp,
         List<String> roles,
         String plan, // "Active", "Expired"
-        String expires,
+        String planExpiresAt, // RENOMEADO de 'expires' para 'planExpiresAt' para casar com o Frontend
         String planType, // "AVULSO", "ANUAL"
+        Integer credits, // ADICIONADO: Campo de créditos
         String pix,
         String referralCode
     ) {}
     
-    // DTO for creating/updating users from the dashboard
     public record CreateUpdateUserDTO(
         String name,
         String email,

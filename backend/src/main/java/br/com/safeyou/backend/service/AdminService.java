@@ -42,11 +42,19 @@ public class AdminService {
 
     public List<UserListDTO> listAllUsers() {
         return userRepository.findAll().stream().map(u -> new UserListDTO(
-            u.getId(), u.getNome(), u.getEmail(), u.getCpf(), u.getTelefone(),
+            u.getId(), 
+            u.getNome(), 
+            u.getEmail(), 
+            u.getCpf(), 
+            u.getTelefone(),
             u.getRoles().stream().map(Enum::name).collect(Collectors.toList()),
             u.getStatus(),
-            u.getPlanExpiresAt() != null ? u.getPlanExpiresAt().toString() : "Vitalício",
-            u.getPlanType(), null, u.getReferralCode()
+            // Mapeia a data de expiração para 'planExpiresAt'
+            u.getPlanExpiresAt() != null ? u.getPlanExpiresAt().toString() : null,
+            u.getPlanType(), 
+            u.getCredits(), // Mapeia os créditos atuais do usuário
+            null, // Pix (se não tiver no model User, mantenha null ou ajuste)
+            u.getReferralCode()
         )).collect(Collectors.toList());
     }
 
