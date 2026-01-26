@@ -31,7 +31,10 @@ public class User implements UserDetails {
     private String id;
 
     private String nome;
+    
+    @Column(unique = true, nullable = false)
     private String email;
+    
     private String cpf;
     private String telefone;
     
@@ -44,26 +47,38 @@ public class User implements UserDetails {
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate nascimento;
 
-    private boolean isTwoFactorEnabled;
+    @Column(name = "is_two_factor_enabled")
+    private Boolean isTwoFactorEnabled = false;
     
     @JsonIgnore
+    @Column(name = "two_factor_secret")
     private String twoFactorSecret;
 
-    // --- RASTREAMENTO EM TEMPO REAL ---
+    // --- NOVOS CAMPOS ---
+    @Column(name = "plan_type")
+    private String planType = "AVULSO";
+
+    private Integer credits = 0;
+
+    @Column(name = "plan_expires_at")
+    private LocalDateTime planExpiresAt;
+
+    private String status = "ACTIVE";
+
+    @Column(name = "referral_code")
+    private String referralCode;
+
+    // Rastreamento
     @Column(name = "last_latitude")
     private Double lastLatitude;
-
     @Column(name = "last_longitude")
     private Double lastLongitude;
-
     @Column(name = "last_location_time")
     private LocalDateTime lastLocationTime;
     
-    // --- NOVO CAMPO ---
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
-    // ------------------
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"))
@@ -73,6 +88,8 @@ public class User implements UserDetails {
 
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL)
     private EmbaixadorProfile embaixadorProfile;
+
+    // --- Security Methods ---
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
@@ -86,9 +103,19 @@ public class User implements UserDetails {
     @Override
     public boolean isAccountNonExpired() { return true; }
     @Override
-    public boolean isAccountNonLocked() { return true; }
+    public boolean isAccountNonLocked() { return !"BANNED".equalsIgnoreCase(status); }
     @Override
     public boolean isCredentialsNonExpired() { return true; }
     @Override
     public boolean isEnabled() { return true; }
+    
+    // Auxiliar para evitar NPE com Boolean Wrapper
+    public boolean isTwoFactorEnabled() {
+        return Boolean.TRUE.equals(this.isTwoFactorEnabled);
+    }
+    
+    // Setter explícito para resolver ambiguidade do Lombok/Java com 'is'
+    public void setTwoFactorEnabled(boolean enabled) {
+        this.isTwoFactorEnabled = enabled;
+    }
 }
